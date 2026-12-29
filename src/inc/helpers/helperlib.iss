@@ -505,6 +505,10 @@ external 'PostInstallGetNewLinesW@files:{#PostInstallHelperLibraryFileName} stdc
 function PostInstallGetProgressPosition: Integer;
 external 'PostInstallGetProgressPosition@files:{#PostInstallHelperLibraryFileName} stdcall setuponly delayload';
 
+function PostInstallGetFailedStepSetup(lpFailedStep: String;
+  const uBufferMaxSize: Cardinal): Cardinal;
+external 'PostInstallGetFailedStepW@files:{#PostInstallHelperLibraryFileName} stdcall setuponly delayload';
+
 procedure PostInstallAbort;
 external 'PostInstallAbort@files:{#PostInstallHelperLibraryFileName} stdcall setuponly delayload';
 
@@ -548,6 +552,20 @@ begin
   SetLength(Buffer, HELPER_LIBRARY_BUFFER_SIZE_LARGE);
   BufferSize := PostInstallGetNewLinesSetup(Buffer,
     HELPER_LIBRARY_BUFFER_SIZE_LARGE);
+  SetLength(Buffer, BufferSize);
+  Result := Copy(Buffer, 1, Length(Buffer));
+end;
+
+// Get the first step that failed, or an empty string
+function PostInstallGetFailedStep(): String;
+var
+  Buffer: String;
+  BufferSize: Cardinal;
+
+begin
+  SetLength(Buffer, HELPER_LIBRARY_BUFFER_SIZE_SMALL);
+  BufferSize := PostInstallGetFailedStepSetup(Buffer,
+    HELPER_LIBRARY_BUFFER_SIZE_SMALL);
   SetLength(Buffer, BufferSize);
   Result := Copy(Buffer, 1, Length(Buffer));
 end;

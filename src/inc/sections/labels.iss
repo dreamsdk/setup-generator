@@ -227,7 +227,9 @@ PostInstallAbortConfirmation=Do you really want to abort?%nKallistiOS, KallistiO
 PostInstallCloseButton=&Close
 PostInstallFailedStatus=Operation terminated with errors.
 PostInstallAbortedStatus=Operation aborted.
-PostInstallFailed=Errors occurred while installing KallistiOS, KallistiOS Ports and Dreamcast Tool.%n%nThe full log was saved in:%n%1%n%nYou may use {#FullAppManagerName} to finish the installation.
+PostInstallUnknownStep=unknown
+PostInstallFailureDetails=Failed step: %1%nLog file: %2%nPlease send this log file if you ask for help.
+PostInstallFailed=Errors occurred while installing KallistiOS, KallistiOS Ports and Dreamcast Tool.%n%n%1%n%nYou may use {#FullAppManagerName} to finish the installation.
 PostInstallAborted=The installation of KallistiOS, KallistiOS Ports and Dreamcast Tool was aborted.%nYou may use {#FullAppManagerName} to finish the installation.
 
 ; End messages

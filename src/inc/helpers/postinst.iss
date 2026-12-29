@@ -11,12 +11,40 @@ const
 var
   PostInstallAbortRequested,
   PostInstallCloseRequested: Boolean;
+  // First step that failed, empty if none (or unknown)
+  PostInstallFailedStep: String;
 
 // Log file, i.e. "{code:GetApplicationSupportPath}\postinst.log"
 function GetPostInstallLogFileName(const HomeDirectory: String): String;
 begin
   Result := AddBackslash(HomeDirectory) + '{#AppSupportDirectoryName}\'
     + POST_INSTALL_LOG_FILE_NAME;
+end;
+
+// The log is written by the helper library (or DreamSDK Manager) while it's
+// running; this adds what only Setup knows, e.g. if the helper can't be used
+procedure PostInstallAppendToLogFile(const HomeDirectory, Text: String);
+var
+  LogFileName: String;
+
+begin
+  LogFileName := GetPostInstallLogFileName(HomeDirectory);
+  ForceDirectories(ExtractFileDir(LogFileName));
+  if not SaveStringToFile(LogFileName, Text + #13#10, True) then
+    Log('Post-install: unable to write in the log file: ' + LogFileName);
+end;
+
+// Name of the step that failed followed by the log file, for the messages
+function GetPostInstallFailureDetails(const HomeDirectory: String): String;
+var
+  FailedStep: String;
+
+begin
+  FailedStep := PostInstallFailedStep;
+  if FailedStep = '' then
+    FailedStep := CustomMessage('PostInstallUnknownStep');
+  Result := FmtMessage(CustomMessage('PostInstallFailureDetails'), [FailedStep,
+    GetPostInstallLogFileName(HomeDirectory)]);
 end;
 
 procedure PostInstallAbortButtonClick(Sender: TObject);
@@ -192,6 +220,10 @@ begin
   HelperInitialized := False;
   AbortSent := False;
   PreviousProgressText := '';
+  PostInstallFailedStep := '';
+
+  // The log file is only appended by everyone from here
+  DeleteFile(GetPostInstallLogFileName(HomeDirectory));
 
   ProgressPage := CreateOutputProgressPage(CustomMessage('PostInstallTitle'),
     CustomMessage('PostInstallDescription'));
@@ -275,8 +307,12 @@ begin
       end
       else
         Log('Post-install: unable to initialize or start the helper');
+
+      PostInstallFailedStep := PostInstallGetFailedStep();
     except
       Log('Post-install: helper exception: ' + GetExceptionMessage);
+      PostInstallAppendToLogFile(HomeDirectory, 'Setup: helper exception: '
+        + GetExceptionMessage);
       if Result = POST_INSTALL_STATUS_RUNNING then
         Result := POST_INSTALL_STATUS_FAILED;
     end;
@@ -291,6 +327,9 @@ begin
     end;
     if StatusText <> '' then
       PostInstallAddLines('*** ' + StatusText, OutputMemo, OutputLog);
+    if Result = POST_INSTALL_STATUS_FAILED then
+      PostInstallAddLines(GetPostInstallFailureDetails(HomeDirectory),
+        OutputMemo, OutputLog);
   finally
     if HelperLoaded then
     begin
@@ -303,14 +342,20 @@ begin
       try
         HelperErrorMessage := PostInstallGetLastError();
         if HelperErrorMessage <> '' then
+        begin
           Log('Post-install: helper exception: ' + HelperErrorMessage);
+          PostInstallAppendToLogFile(HomeDirectory, 'Setup: helper exception: '
+            + HelperErrorMessage);
+        end;
       except
         Log('Post-install: unable to get the helper error: ' + GetExceptionMessage);
       end;
       PostInstallUnload();
     end;
 
-    if OutputLog.Count > 0 then
+    // Should never happen, but the displayed output is better than nothing
+    if (OutputLog.Count > 0)
+      and (not FileExists(GetPostInstallLogFileName(HomeDirectory))) then
       try
         ForceDirectories(ExtractFileDir(GetPostInstallLogFileName(HomeDirectory)));
         OutputLog.SaveToFile(GetPostInstallLogFileName(HomeDirectory));
